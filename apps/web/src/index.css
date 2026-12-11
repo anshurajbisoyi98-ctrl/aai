@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+/* Touch targets >= 48px everywhere (Section 9). */
+button,
+input,
+select {
+  min-height: 48px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
