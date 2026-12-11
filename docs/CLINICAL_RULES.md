@@ -85,3 +85,4 @@ Unfilled duty role at fire time → next level fires immediately; after the last
 7. **Age** comes from year of birth only (calendar-year difference). It can overstate age by under a year: cautious, but it moves the 65 and 75 cut-offs by up to a year.
 8. **Cancer with acute abdomen** counts only active cancer treatment, not post-op status, as written in Section 8.3.
 9. **Every timer value** (Section 8.7) needs owner sign-off before a pilot.
+10. **RED patients in OPD wait for the nurse before a doctor can take them.** The visit state machine (MASTER_PROMPT Section 7) only reaches IN_CONSULT through TRIAGED → WAITING_CONSULT, so a doctor cannot start a consult with a RED patient still awaiting triage. Should a doctor be allowed to take a RED patient straight in? (Workflow question for the owner and advisor.)

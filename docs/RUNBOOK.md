@@ -59,6 +59,24 @@ pnpm lint && pnpm typecheck && pnpm test
 
 `pnpm test` resets `hosp_test` itself (drops the schema and re-applies the committed migrations). Never point `TEST_DATABASE_URL` at a database whose name lacks "test"; the helpers refuse to run.
 
+### End-to-end tests (tap budgets)
+
+Needs a database called `hosp_e2e` (created once) and Playwright's Chromium:
+
+```bash
+createdb -O hosp hosp_e2e
+```
+
+```bash
+pnpm --filter @hosp/web exec playwright install chromium
+```
+
+```bash
+pnpm e2e
+```
+
+`pnpm e2e` resets and seeds `hosp_e2e`, then starts its own API (port 4300) and web (port 5300).
+
 ## 4. Reset synthetic data
 
 Run this yourself (Prisma blocks it for AI agents):
@@ -104,8 +122,19 @@ TARGET_DATABASE_URL=postgresql://.../hta_restore_test BACKUP_PASSPHRASE_FILE=/et
 
 An IT or SYSADMIN user with a password session calls `POST /admin/devices` with label, location, department and a token-number block that doesn't overlap any other device. The reply shows the device secret **once**. Enter the ID and secret on the device's setup screen. To retire a device, call `POST /admin/devices/:id/deactivate`; this also ends its open sessions.
 
-## 9. Not yet written (needed before any pilot)
+## 9. Counter downtime (M1)
 
-- Downtime switch-to-paper procedure and back-entry (forms arrive with M1–M3)
+If the counter screen can't reach the server, the clerk:
+
+1. Presses **Print blank form** (works from any screen that loaded once; keep a printed stack at each counter).
+2. Writes the next number from the counter's token block on the patient's OPD card, and fills one row of the counter log (time, token, UHID or phone, year of birth, sex, looks unwell, consent).
+3. Sends anyone who looks unwell to the triage nurse as normal: paper never delays care.
+4. When the network returns, back-enters each row through the Issue token screen and staples the log to the day's register.
+
+Token blocks come from the device's registration, so paper numbers never collide with another counter. Check them on the admin device list.
+
+## 10. Not yet written (needed before any pilot)
+
+- Back-entry that keeps the paper token number (today, back-entry issues a new number)
 - Kiosk-mode browser with silent printing (M1)
 - NTP clock sync check, log retention, error-spike alerts
