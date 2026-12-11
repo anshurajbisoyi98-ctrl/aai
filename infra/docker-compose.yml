@@ -1,0 +1,20 @@
+# Local development database. One command: `pnpm db:up`.
+# Development credentials only; never reuse them anywhere else.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: hosp
+      POSTGRES_PASSWORD: hosp_dev_only
+      POSTGRES_DB: hosp
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U hosp']
+      interval: 5s
+      retries: 10
+volumes:
+  pgdata:
