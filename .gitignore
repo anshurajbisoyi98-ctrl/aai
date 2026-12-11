@@ -9,3 +9,4 @@ backups/
 playwright-report/
 test-results/
 apps/api/src/generated/
+e2e/.seed.json
