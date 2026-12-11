@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+blueprint-v2.html
+reference/
+MASTER_PROMPT.md
+coverage/
+dist/
+apps/api/src/generated/
+apps/api/prisma/migrations/
+.claude/
+pnpm-workspace.yaml

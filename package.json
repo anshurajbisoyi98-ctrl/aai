@@ -1,0 +1,35 @@
+{
+  "name": "hospital-accountability",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --parallel run typecheck",
+    "test": "pnpm -r run test",
+    "e2e": "pnpm --filter @hosp/web run e2e",
+    "build": "pnpm -r run build",
+    "db:up": "docker compose -f infra/docker-compose.yml up -d",
+    "db:migrate": "pnpm --filter @hosp/api run db:migrate",
+    "db:reset": "pnpm --filter @hosp/api run db:reset",
+    "seed": "pnpm --filter @hosp/api run seed",
+    "dev:api": "pnpm --filter @hosp/api run dev",
+    "dev:web": "pnpm --filter @hosp/web run dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
