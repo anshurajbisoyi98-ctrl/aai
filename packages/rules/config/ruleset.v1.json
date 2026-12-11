@@ -1,0 +1,350 @@
+{
+  "version": "1.0.0-draft",
+  "clinicalSignoff": false,
+  "news2": {
+    "respirationRate": [
+      {
+        "max": 8,
+        "points": 3
+      },
+      {
+        "max": 11,
+        "points": 1
+      },
+      {
+        "max": 20,
+        "points": 0
+      },
+      {
+        "max": 24,
+        "points": 2
+      },
+      {
+        "max": null,
+        "points": 3
+      }
+    ],
+    "spo2Scale1": [
+      {
+        "max": 91,
+        "points": 3
+      },
+      {
+        "max": 93,
+        "points": 2
+      },
+      {
+        "max": 95,
+        "points": 1
+      },
+      {
+        "max": null,
+        "points": 0
+      }
+    ],
+    "spo2Scale2": {
+      "low": [
+        {
+          "max": 83,
+          "points": 3
+        },
+        {
+          "max": 85,
+          "points": 2
+        },
+        {
+          "max": 87,
+          "points": 1
+        },
+        {
+          "max": 92,
+          "points": 0
+        }
+      ],
+      "onAirAtOrAbove93Points": 0,
+      "onOxygen": [
+        {
+          "max": 94,
+          "points": 1
+        },
+        {
+          "max": 96,
+          "points": 2
+        },
+        {
+          "max": null,
+          "points": 3
+        }
+      ]
+    },
+    "supplementalOxygenPoints": 2,
+    "systolicBp": [
+      {
+        "max": 90,
+        "points": 3
+      },
+      {
+        "max": 100,
+        "points": 2
+      },
+      {
+        "max": 110,
+        "points": 1
+      },
+      {
+        "max": 219,
+        "points": 0
+      },
+      {
+        "max": null,
+        "points": 3
+      }
+    ],
+    "pulse": [
+      {
+        "max": 40,
+        "points": 3
+      },
+      {
+        "max": 50,
+        "points": 1
+      },
+      {
+        "max": 90,
+        "points": 0
+      },
+      {
+        "max": 110,
+        "points": 1
+      },
+      {
+        "max": 130,
+        "points": 2
+      },
+      {
+        "max": null,
+        "points": 3
+      }
+    ],
+    "consciousnessNotAlertPoints": 3,
+    "temperatureC": [
+      {
+        "max": 35.0,
+        "points": 3
+      },
+      {
+        "max": 36.0,
+        "points": 1
+      },
+      {
+        "max": 38.0,
+        "points": 0
+      },
+      {
+        "max": 39.0,
+        "points": 1
+      },
+      {
+        "max": null,
+        "points": 2
+      }
+    ]
+  },
+  "priorityScore": {
+    "context": {
+      "max": 30,
+      "ageBands": [
+        {
+          "minAge": 75,
+          "points": 10
+        },
+        {
+          "minAge": 65,
+          "points": 5
+        }
+      ],
+      "highRiskConditionPoints": 10,
+      "activeReferralPoints": 10
+    },
+    "vitals": {
+      "max": 30,
+      "news2Bands": [
+        {
+          "minNews2": 7,
+          "points": 30
+        },
+        {
+          "minNews2": 5,
+          "points": 20
+        },
+        {
+          "minNews2": 1,
+          "points": 10
+        },
+        {
+          "minNews2": 0,
+          "points": 0
+        }
+      ]
+    },
+    "labs": {
+      "max": 20,
+      "sodiumBelow": 130,
+      "sodiumPoints": 10,
+      "sodiumMaxAgeHours": 72,
+      "lactateAbove": 2.0,
+      "lactatePoints": 10,
+      "lactateMaxAgeHours": 24
+    },
+    "objectiveSigns": {
+      "max": 20,
+      "pointsEach": 10
+    }
+  },
+  "overrides": {
+    "activeReferral": true,
+    "cancerWithAcuteAbdomen": true,
+    "sodiumBelow": 125,
+    "lactateAbove": 4.0,
+    "news2AtLeast": 7,
+    "anySingleNews2Parameter3": true
+  },
+  "tiers": {
+    "redMinScore": 70,
+    "amberMinScore": 40,
+    "amberNews2Min": 5,
+    "amberNews2Max": 6,
+    "anyObjectiveSignFloorAmber": true,
+    "painAmberAtLeast": 7
+  },
+  "preTier": {
+    "sendToNurseMinRecordScore": 40
+  },
+  "highRisk": {
+    "postOpWindowDays": 30
+  },
+  "quota": {
+    "defaultReservePct": 20,
+    "continuityMaxShareOfReservePct": 50,
+    "radiologyHoldMinutes": 240,
+    "reserveReleaseMinutesBeforeClose": 90
+  },
+  "session": {
+    "idleLockSeconds": 120,
+    "pinMinLength": 4,
+    "pinMaxLength": 6,
+    "pinMaxFailuresPerStaff": 5,
+    "pinStaffLockMinutes": 15,
+    "pinMaxFailuresPerDevicePerWindow": 10,
+    "pinDeviceWindowMinutes": 10
+  },
+  "timers": {
+    "RED_ARRIVAL_ALERT": {
+      "problem": "P-03/P-04",
+      "steps": [
+        {
+          "afterMinutes": 0,
+          "targets": ["TRIAGE_LEAD"]
+        }
+      ]
+    },
+    "RED_NURSE_ASSESSMENT": {
+      "problem": "P-03/P-04",
+      "steps": [
+        {
+          "afterMinutes": 10,
+          "targets": ["TRIAGE_LEAD"]
+        }
+      ]
+    },
+    "RED_DOCTOR_REVIEW_OPD": {
+      "problem": "P-03/P-04",
+      "steps": [
+        {
+          "afterMinutes": 30,
+          "targets": ["DEPT_DUTY_INCHARGE"]
+        },
+        {
+          "afterMinutes": 60,
+          "targets": ["DUTY_MS"]
+        }
+      ]
+    },
+    "RED_DOCTOR_REVIEW_EMERGENCY": {
+      "problem": "P-03/P-04",
+      "steps": [
+        {
+          "afterMinutes": 30,
+          "targets": ["CASUALTY_MO"]
+        },
+        {
+          "afterMinutes": 60,
+          "targets": ["DUTY_MS"]
+        }
+      ]
+    },
+    "AMBER_DOCTOR_REVIEW": {
+      "problem": "P-03",
+      "steps": [
+        {
+          "afterMinutes": 120,
+          "targets": ["DEPT_DUTY_INCHARGE"]
+        }
+      ]
+    },
+    "PAIN_NURSE_CHECK": {
+      "problem": "P-03",
+      "steps": [
+        {
+          "afterMinutes": 10,
+          "targets": ["TRIAGE_LEAD"]
+        }
+      ]
+    },
+    "ROOM_NOT_OPENED": {
+      "problem": "P-01",
+      "steps": [
+        {
+          "afterMinutes": 5,
+          "targets": ["SCHEDULED_DOCTOR"]
+        },
+        {
+          "afterMinutes": 15,
+          "targets": ["DEPT_DUTY_INCHARGE"]
+        },
+        {
+          "afterMinutes": 30,
+          "targets": ["DUTY_MS"]
+        }
+      ]
+    },
+    "BED_REFUSAL": {
+      "problem": "P-07",
+      "steps": [
+        {
+          "afterMinutes": 0,
+          "targets": ["DUTY_ADMIN"]
+        }
+      ]
+    },
+    "TICKET_OVER_CAP": {
+      "problem": "P-13",
+      "steps": [
+        {
+          "afterMinutes": 0,
+          "targets": ["DEPARTMENT_HEAD"]
+        }
+      ]
+    },
+    "PROBLEM_REPORT_CLUSTER": {
+      "problem": "P-14",
+      "steps": [
+        {
+          "afterMinutes": 0,
+          "targets": ["IT_ON_CALL"]
+        }
+      ]
+    }
+  },
+  "unfilledFallbackDutyRole": "DUTY_MS"
+}
