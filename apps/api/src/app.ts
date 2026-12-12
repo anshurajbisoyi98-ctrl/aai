@@ -11,6 +11,8 @@ import { escalationRoutes } from './routes/escalations.ts';
 import { healthRoutes } from './routes/health.ts';
 import { patientRoutes } from './routes/patients.ts';
 import { visitRoutes } from './routes/visits.ts';
+import { triageRoutes } from './routes/triage.ts';
+import { boardRoutes } from './routes/board.ts';
 
 /** Every route in the API. Anything not listed here does not exist (deny by default). */
 export const allRoutes: AnyRouteDef[] = [
@@ -22,6 +24,8 @@ export const allRoutes: AnyRouteDef[] = [
   ...adminRoutes,
   ...patientRoutes,
   ...visitRoutes,
+  ...triageRoutes,
+  ...boardRoutes,
 ];
 
 export function createApp(deps: Deps): Express {

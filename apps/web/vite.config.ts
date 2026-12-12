@@ -27,6 +27,7 @@ export default defineConfig({
         target: process.env.API_TARGET ?? 'http://localhost:4000',
         rewrite: (p) => p.replace(/^\/api/, ''),
       },
+      '/socket.io': { target: process.env.API_TARGET ?? 'http://localhost:4000', ws: true },
     },
   },
 });

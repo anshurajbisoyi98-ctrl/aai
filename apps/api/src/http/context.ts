@@ -12,6 +12,11 @@ import type { AuditEntry } from '../audit.ts';
 /** The client, or an open transaction. Handlers never need to know which. */
 export type DbLike = Db | Prisma.TransactionClient;
 
+/** Live "something changed" pings for screens that refetch (public boards, queues). */
+export interface Broadcaster {
+  departmentChanged(departmentId: string): void;
+}
+
 export interface Deps {
   db: Db;
   clock: Clock;
@@ -20,6 +25,8 @@ export interface Deps {
   ruleset: Ruleset;
   escalations: EscalationEngine;
   health: HealthState;
+  /** Replaced by the socket server at start-up; a no-op until then and in tests. */
+  broadcast: Broadcaster;
 }
 
 export interface StaffPrincipal {

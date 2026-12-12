@@ -25,5 +25,6 @@ export function createDeps(
       socketServerAttached: false,
       workerMaxAgeSeconds: Math.max(30, config.ESCALATION_TICK_SECONDS * 3),
     },
+    broadcast: { departmentChanged: () => undefined },
   };
 }

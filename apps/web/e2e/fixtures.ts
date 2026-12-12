@@ -24,6 +24,10 @@ export class Taps {
     this.count++;
     await this.page.click(selector);
   }
+  async fill(selector: string, value: string) {
+    this.count++;
+    await this.page.fill(selector, value);
+  }
   async check(selector: string) {
     this.count++;
     await this.page.check(selector);

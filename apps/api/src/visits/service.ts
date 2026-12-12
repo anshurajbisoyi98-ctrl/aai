@@ -23,7 +23,7 @@ const DOCTOR_REVIEW_TIMERS: TimerKind[] = [
   'RED_DOCTOR_REVIEW_EMERGENCY',
   'AMBER_DOCTOR_REVIEW',
 ];
-const ALL_VISIT_TIMERS: TimerKind[] = [
+export const ALL_VISIT_TIMERS: TimerKind[] = [
   ...DOCTOR_REVIEW_TIMERS,
   'RED_ARRIVAL_ALERT',
   'RED_NURSE_ASSESSMENT',
@@ -207,6 +207,7 @@ export async function issueVisit(ctx: Ctx<any>, input: IssueInput) {
   });
 
   const actions = await startTierTimers(ctx, visit, dept.kind, false);
+  ctx.afterCommit(() => ctx.deps.broadcast.departmentChanged(dept.id));
   return {
     existing: false,
     prompts: actions.prompts,
@@ -359,6 +360,7 @@ export async function transitionVisit(
       await ctx.deps.escalations.cancel(ctx.db, kind, subject, ctx.now, actor);
   }
 
+  ctx.afterCommit(() => ctx.deps.broadcast.departmentChanged(visit.currentDepartmentId));
   const updated = await ctx.db.visit.findUniqueOrThrow({ where: { id: visit.id } });
   return updated;
 }
