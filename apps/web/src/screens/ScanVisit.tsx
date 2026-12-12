@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api.ts';
 import { TierBadge } from '../components/TierBadge.tsx';
 import type { Tier } from '@hosp/shared/enums';
+import { TriageCard } from './TriageCard.tsx';
 
 interface Detail {
   visit: {
@@ -16,7 +17,7 @@ interface Detail {
     state: string;
     tierReasons: string[];
     sendToNurseReasons: string[];
-    department: { name: string };
+    department: { name: string; kind: string };
   };
   patient: { name: string; uhid: string | null; yearOfBirth: number; sex: string };
   events: { toState: string; at: string; reason: string | null; actorRole: string | null }[];
@@ -24,6 +25,8 @@ interface Detail {
 }
 
 const NEEDS_REASON = ['AWAITING_TRIAGE', 'LEFT_WITHOUT_BEING_SEEN'];
+const CLINICAL = ['TRIAGE_NURSE', 'NURSE', 'DOCTOR'];
+const CLOSED = ['CLOSED', 'LEFT_WITHOUT_BEING_SEEN', 'TRANSFERRED_TO_EMERGENCY'];
 
 declare global {
   interface Window {
@@ -33,7 +36,7 @@ declare global {
   }
 }
 
-export function ScanVisit({ initialCode = '' }: { initialCode?: string }) {
+export function ScanVisit({ initialCode = '', role }: { initialCode?: string; role: string }) {
   const { t, i18n } = useTranslation();
   // Event reasons are either rule codes (shown in plain words) or free text typed by staff.
   const reasonText = (r: string) =>
@@ -52,6 +55,9 @@ export function ScanVisit({ initialCode = '' }: { initialCode?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [camera, setCamera] = useState(false);
+  const [triaging, setTriaging] = useState(false);
+  const [newTier, setNewTier] = useState<Tier | ''>('');
+  const [notice, setNotice] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   async function open(raw: string) {
@@ -101,6 +107,19 @@ export function ScanVisit({ initialCode = '' }: { initialCode?: string }) {
     };
   }, [camera]);
 
+  async function act(path: string, body: object, done?: string) {
+    if (!detail) return;
+    setError(null);
+    try {
+      setDetail(await api<Detail>('POST', `/visits/${detail.visit.id}/${path}`, body));
+      setReason('');
+      setNewTier('');
+      setNotice(done ?? null);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.hint : String(e));
+    }
+  }
+
   async function move(toState: string) {
     if (!detail) return;
     setError(null);
@@ -116,6 +135,21 @@ export function ScanVisit({ initialCode = '' }: { initialCode?: string }) {
       setError(e instanceof ApiError ? e.hint : String(e));
     }
   }
+
+  if (triaging && detail) {
+    return (
+      <TriageCard
+        visitId={detail.visit.id}
+        onDone={(c) => {
+          setTriaging(false);
+          void open(c);
+        }}
+      />
+    );
+  }
+
+  const clinical = CLINICAL.includes(role);
+  const open_ = detail !== null && !CLOSED.includes(detail.visit.state);
 
   return (
     <div className="flex flex-col gap-3">
@@ -171,7 +205,7 @@ export function ScanVisit({ initialCode = '' }: { initialCode?: string }) {
               ))}
             </ul>
           )}
-          {detail.allowedTransitions.some((s) => NEEDS_REASON.includes(s)) && (
+          {(open_ || detail.allowedTransitions.some((s) => NEEDS_REASON.includes(s))) && (
             <label className="flex flex-col">
               {t('scan.reason')}
               <input
@@ -181,6 +215,69 @@ export function ScanVisit({ initialCode = '' }: { initialCode?: string }) {
                 maxLength={300}
               />
             </label>
+          )}
+          {notice && (
+            <p role="status" className="rounded bg-blue-100 p-2 font-semibold">
+              {notice}
+            </p>
+          )}
+          {open_ && (
+            <div className="flex flex-wrap gap-2">
+              {clinical && (
+                <button
+                  className="rounded bg-gray-900 px-6 text-white"
+                  onClick={() => setTriaging(true)}
+                >
+                  🩺 {t('triage.open')}
+                </button>
+              )}
+              {detail.visit.department.kind === 'OPD' && (
+                <button
+                  className={`rounded px-6 ${detail.visit.tier === 'RED' ? 'bg-red-700 font-bold text-white' : 'border-2 border-red-700'}`}
+                  onClick={() =>
+                    void act(
+                      'send-to-emergency',
+                      { reason: reason.trim() || undefined },
+                      t('transfer.done'),
+                    )
+                  }
+                  disabled={detail.visit.tier !== 'RED' && reason.trim() === ''}
+                >
+                  🚑 {t('transfer.button')}
+                </button>
+              )}
+            </div>
+          )}
+          {open_ && clinical && (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col">
+                {t('tierChange.title')}
+                <select
+                  className="rounded border px-2"
+                  value={newTier}
+                  onChange={(e) => setNewTier(e.target.value as Tier | '')}
+                >
+                  <option value="">—</option>
+                  {(['RED', 'AMBER', 'GREEN'] as const)
+                    .filter((x) => x !== detail.visit.tier)
+                    .map((x) => (
+                      <option key={x} value={x}>
+                        {t(`tier.${x}`)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {newTier !== '' && (
+                <button
+                  className="rounded border-2 border-gray-800 px-4"
+                  onClick={() =>
+                    void act('tier', { tier: newTier, reason: reason.trim() || undefined })
+                  }
+                >
+                  {t('tierChange.confirm')}
+                </button>
+              )}
+            </div>
           )}
           <div className="flex flex-wrap gap-2">
             {detail.allowedTransitions.map((s) => (

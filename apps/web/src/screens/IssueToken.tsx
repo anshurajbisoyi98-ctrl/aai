@@ -42,6 +42,16 @@ export function IssueToken() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  async function sendToEmergency(visitId: string) {
+    try {
+      await api('POST', `/visits/${visitId}/send-to-emergency`, {});
+      setSent(true);
+    } catch (err) {
+      fail(err);
+    }
+  }
 
   const fail = (e: unknown) =>
     setError(
@@ -90,6 +100,7 @@ export function IssueToken() {
     setConsentGiven(false);
     setResult(null);
     setShowNew(false);
+    setSent(false);
   }
 
   if (result) {
@@ -118,9 +129,22 @@ export function IssueToken() {
           </p>
         ))}
         {result.prompts.includes('SEND_TO_EMERGENCY') && (
-          <p role="alert" className="rounded bg-red-700 p-2 font-bold text-white">
-            {t('prompt.SEND_TO_EMERGENCY')}
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 rounded bg-red-700 p-2 font-bold text-white"
+          >
+            <span>{t('prompt.SEND_TO_EMERGENCY')}</span>
+            {sent ? (
+              <span>✓ {t('transfer.done')}</span>
+            ) : (
+              <button
+                className="rounded bg-white px-4 text-red-800"
+                onClick={() => void sendToEmergency(v.id)}
+              >
+                🚑 {t('transfer.button')}
+              </button>
+            )}
+          </div>
         )}
         {v.tier === 'GREEN' && v.sendToNurseReasons.length === 0 && (
           <p>{t('clerk.sendToNurseIfUnwell')}</p>
