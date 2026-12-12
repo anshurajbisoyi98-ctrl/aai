@@ -152,7 +152,7 @@ describe('authorisation: deny by default', () => {
   it('every route declares its access', () => {
     for (const r of allRoutes) expect(['public', 'device', 'staff']).toContain(r.access.kind);
     const publicPaths = allRoutes.filter((r) => r.access.kind === 'public').map((r) => r.path);
-    expect(publicPaths.sort()).toEqual(['/auth/login', '/health']);
+    expect(publicPaths.sort()).toEqual(['/auth/login', '/health', '/public/board/:departmentId']);
   });
 
   it('unknown routes do not exist', async () => {
