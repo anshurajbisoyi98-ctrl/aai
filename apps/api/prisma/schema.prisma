@@ -330,6 +330,10 @@ model Visit {
   triaged             Boolean     @default(false)
   priorityScore       Int         @default(0)
   sendToNurseReason   String?
+  /// Rule codes behind the current tier, shown to staff in plain words. Never public.
+  tierReasons         String[]    @default([])
+  /// When the patient joined the current queue (registration or a later move). Orders ties.
+  queuedAt            DateTime    @default(now()) @db.Timestamptz(3)
   firstDoctorReviewAt DateTime?   @db.Timestamptz(3)
   tierLoweredBy       String?     @db.Uuid
   tierLoweredReason   String?
@@ -343,6 +347,18 @@ model Visit {
 
   @@unique([tokenDate, tokenNumber])
   @@index([currentDepartmentId, state])
+  @@index([patientId, tokenDate])
+}
+
+/// Last token number a device issued on an Asia/Kolkata date. Incremented atomically so two
+/// requests from one counter can never get the same number; offline issuance (later) uses
+/// the same per-device block.
+model TokenCounter {
+  deviceId   String @db.Uuid
+  date       String
+  lastIssued Int
+
+  @@id([deviceId, date])
 }
 
 /// Append-only (enforced by a database trigger).

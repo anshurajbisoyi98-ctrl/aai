@@ -12,3 +12,36 @@ select {
     display: none !important;
   }
 }
+
+/* Only the chosen region prints: an 80 mm slip or an A4 blank form. */
+.print-only {
+  display: none;
+}
+@media print {
+  body[data-print='slip'] .print-slip,
+  body[data-print='form'] .print-form {
+    display: block !important;
+  }
+  body[data-print] .screen-only {
+    display: none !important;
+  }
+  .slip {
+    page: slip;
+    border: none;
+  }
+  .blank-form {
+    page: form;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+@page slip {
+  size: 80mm auto;
+  margin: 2mm;
+}
+@page form {
+  size: A4 landscape;
+  margin: 10mm;
+}

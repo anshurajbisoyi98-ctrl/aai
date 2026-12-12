@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEPARTMENT_KINDS, DUTY_ROLES, LOGIN_ROLES, TIERS } from './enums.ts';
+import { DEPARTMENT_KINDS, DUTY_ROLES, LOGIN_ROLES, TIERS, VISIT_STATES } from './enums.ts';
 
 export const pinSchema = z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits');
 export const staffCodeSchema = z.string().trim().min(1).max(32);
@@ -61,3 +61,46 @@ export const publicQueueEntry = z
   })
   .strict();
 export type PublicQueueEntry = z.infer<typeof publicQueueEntry>;
+
+// ───────────── M1: patients and visit tokens ─────────────
+
+export const LANGUAGE_CODES = ['or', 'hi', 'en'] as const;
+
+/** Search by UHID, phone or name (min 3 characters). Staff only. */
+export const patientSearchQuery = z.object({ q: z.string().trim().min(3).max(60) });
+
+export const registerPatientBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  yearOfBirth: z.int().min(1900).max(2100),
+  sex: z.enum(['F', 'M', 'O']),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{10}$/, 'Phone must be 10 digits')
+    .optional(),
+  preferredLanguage: z.enum(LANGUAGE_CODES),
+});
+export type RegisterPatientBody = z.infer<typeof registerPatientBody>;
+
+/**
+ * Issue a visit token. The clerk records observations, never a tier: "looks unwell" and the
+ * caregiver's "very unwell" only send the patient to the nurse (Section 8.4).
+ * Consent never delays care: PENDING is always accepted (Section 12).
+ */
+export const issueVisitBody = z.object({
+  patientId: uuidSchema,
+  clerkLooksUnwell: z.boolean().default(false),
+  caregiverVeryUnwell: z.boolean().default(false),
+  consent: z.enum(['GIVEN', 'PENDING']).default('PENDING'),
+});
+export type IssueVisitBody = z.infer<typeof issueVisitBody>;
+
+export const transitionVisitBody = z.object({
+  toState: z.enum(VISIT_STATES),
+  reason: z.string().trim().max(300).optional(),
+});
+export type TransitionVisitBody = z.infer<typeof transitionVisitBody>;
+
+/** Opaque token code printed in the QR. Never PII. */
+export const tokenCodeSchema = z.string().regex(/^[A-Z2-9]{10}$/);
+export const QR_PREFIX = 'HTA1:';

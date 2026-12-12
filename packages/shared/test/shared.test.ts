@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canTransition, LANGUAGES, publicQueueEntry, strings, VISIT_STATES } from '../src/index.ts';
+import {
+  canTransition,
+  LANGUAGES,
+  MANUAL_TRANSITION_ROLES,
+  publicQueueEntry,
+  REASON_REQUIRED_STATES,
+  strings,
+  VISIT_STATES,
+} from '../src/index.ts';
 
 describe('visit state machine', () => {
   const opd = { inOpd: true };
@@ -34,6 +42,17 @@ describe('visit state machine', () => {
     expect(canTransition('IN_CONSULT', 'TRANSFERRED_TO_EMERGENCY', opd)).toBe(true);
     expect(canTransition('WAITING_CONSULT', 'TRANSFERRED_TO_EMERGENCY', ed)).toBe(false);
     expect(canTransition('CLOSED', 'TRANSFERRED_TO_EMERGENCY', opd)).toBe(false);
+  });
+
+  it('never allows a move to the same state', () => {
+    for (const s of VISIT_STATES) expect(canTransition(s, s, opd)).toBe(false);
+  });
+
+  it('manual transition roles: TRIAGED and transfer are not manual; consult is doctors only', () => {
+    expect(MANUAL_TRANSITION_ROLES.TRIAGED).toBeUndefined();
+    expect(MANUAL_TRANSITION_ROLES.TRANSFERRED_TO_EMERGENCY).toBeUndefined();
+    expect(MANUAL_TRANSITION_ROLES.IN_CONSULT).toEqual(['DOCTOR']);
+    expect(REASON_REQUIRED_STATES).toEqual(['AWAITING_TRIAGE', 'LEFT_WITHOUT_BEING_SEEN']);
   });
 
   it('has no transitions out of terminal states', () => {
