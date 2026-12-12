@@ -30,7 +30,7 @@ export const createVisit = defineRoute<IssueVisitBody>({
   },
 });
 
-async function detail<B>(ctx: Ctx<B>, visitId: string) {
+export async function visitDetail<B>(ctx: Ctx<B>, visitId: string) {
   const v = await ctx.db.visit.findUniqueOrThrow({
     where: { id: visitId },
     include: {
@@ -90,7 +90,7 @@ export const visitByToken = defineRoute({
     if (!tokenCodeSchema.safeParse(code).success) throw errors.notFound('Slip');
     const v = await ctx.db.visit.findUnique({ where: { tokenCode: code }, select: { id: true } });
     if (!v) throw errors.notFound('Slip');
-    return { body: await detail(ctx, v.id) };
+    return { body: await visitDetail(ctx, v.id) };
   },
 });
 
@@ -101,7 +101,7 @@ export const changeVisitState = defineRoute<TransitionVisitBody>({
   body: transitionVisitBody,
   handler: async (ctx) => {
     const v = await transitionVisit(ctx, ctx.params.id!, ctx.body.toState, ctx.body.reason);
-    return { body: await detail(ctx, v.id) };
+    return { body: await visitDetail(ctx, v.id) };
   },
 });
 
