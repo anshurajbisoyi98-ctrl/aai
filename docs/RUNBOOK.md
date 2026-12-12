@@ -133,8 +133,18 @@ If the counter screen can't reach the server, the clerk:
 
 Token blocks come from the device's registration, so paper numbers never collide with another counter. Check them on the admin device list.
 
-## 10. Not yet written (needed before any pilot)
+## 10. Public queue board (M2)
 
+Open `http://<server>/board/<departmentId>` on the waiting-hall screen (no login; get the ID with `psql -d hosp -c 'select id, code from "Department"'`). Run the browser in kiosk mode. If the network drops, the board keeps the last update and shows "Connection lost"; staff call tokens aloud until it returns.
+
+## 11. Triage downtime (M2)
+
+Nurses press **Print blank form** on the triage screen for the downtime triage form (same fields, NEWS2 chart on the right). Any red flag or NEWS2 ≥ 7: RED, tell the triage lead in person at once. Enter each form on the triage card when the screen is back; the clocks then start from that time, so write the real time on the form.
+
+## 12. Not yet written (needed before any pilot)
+
+- Spoken queue calls (need native-speaker clips)
+- Back-entry of downtime triage forms with their real times
 - Back-entry that keeps the paper token number (today, back-entry issues a new number)
 - Kiosk-mode browser with silent printing (M1)
 - NTP clock sync check, log retention, error-spike alerts

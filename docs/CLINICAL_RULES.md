@@ -74,6 +74,13 @@ SOS referral or RED today → AMBER today → continuity patient (cancer treatme
 
 Unfilled duty role at fire time → next level fires immediately; after the last level → DUTY_MS; the unfilled role is recorded.
 
+## 8. Triage card behaviour (M2) — `triageOutcome()`, `planTimerChange()`
+
+- A nurse or doctor assessment computes NEWS2, score, overrides and tier as in sections 1–4. The visit's tier becomes the higher of its current tier and the computed one; if the computed tier is lower, the visit keeps its tier and shows "kept until a nurse or doctor lowers it".
+- The visit's priority score becomes the higher of its current score and the new one.
+- Clocks: a nurse assessment stops the RED nurse clocks; the doctor-review clock follows the tier (RED → 30/60 min, AMBER → 120 min) and is never restarted by a re-assessment; pain-only AMBER without nurse verification starts the 10-minute pain check.
+- Send to Emergency keeps the tier; Emergency's RED clocks (arrival alert, 10-min nurse, 30-min CASUALTY_MO, 60-min DUTY_MS) start from the transfer.
+
 ## Open clinical questions (for the clinical advisor)
 
 1. **Single NEWS2 parameter of 3 → RED.** NEWS2 itself calls this low–medium risk. Kept RED (cautious); may over-triage chronic hypoxia.
@@ -86,3 +93,7 @@ Unfilled duty role at fire time → next level fires immediately; after the last
 8. **Cancer with acute abdomen** counts only active cancer treatment, not post-op status, as written in Section 8.3.
 9. **Every timer value** (Section 8.7) needs owner sign-off before a pilot.
 10. **RED patients in OPD wait for the nurse before a doctor can take them.** The visit state machine (MASTER_PROMPT Section 7) only reaches IN_CONSULT through TRIAGED → WAITING_CONSULT, so a doctor cannot start a consult with a RED patient still awaiting triage. Should a doctor be allowed to take a RED patient straight in? (Workflow question for the owner and advisor.)
+11. **RED doctor clock after Send to Emergency** restarts from the transfer (Section 10 B5 counts 30/60 minutes in Emergency). Should the time already spent in OPD count towards it?
+12. **Raising a tier by hand needs no reason**; lowering does. Should raising also need a reason for the record?
+13. **Pain check end.** The 10-minute pain check stops when a later assessment marks the pain as nurse-verified. Is that the intended "nurse check"?
+14. **Priority score never falls automatically** (D-039). Should a clearly better reading move a patient down within their tier?
