@@ -1,0 +1,10 @@
+packages:
+  - packages/*
+  - apps/*
+
+# Dependency install scripts are denied unless listed here (pnpm fails CI on unlisted ones).
+# Prisma 7 with the pg driver adapter needs no engine download at install time:
+# generate, migrate and every test run without these scripts.
+allowBuilds:
+  '@prisma/engines': false
+  prisma: false

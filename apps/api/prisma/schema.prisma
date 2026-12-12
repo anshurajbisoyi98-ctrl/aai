@@ -1,0 +1,582 @@
+// Domain model: MASTER_PROMPT.md Section 7. Changes are recorded in docs/DECISIONS.md.
+// All timestamps are UTC (timestamptz). "Today" for quotas is the Asia/Kolkata date.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "ts"
+  generatedFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DepartmentKind {
+  OPD
+  EMERGENCY
+  RADIOLOGY
+  WARD
+  ICU
+}
+
+enum LoginRole {
+  CLERK
+  TRIAGE_NURSE
+  NURSE
+  DOCTOR
+  WARD_INCHARGE
+  ADMINISTRATOR
+  MEDICAL_SUPERINTENDENT
+  IT
+  SYSADMIN
+}
+
+enum DutyRole {
+  TRIAGE_LEAD
+  DEPT_DUTY_INCHARGE
+  WARD_NURSE
+  HEAD_NURSE
+  CASUALTY_MO
+  DEPARTMENT_HEAD
+  DUTY_ADMIN
+  DUTY_MS
+  IT_ON_CALL
+}
+
+enum AuthMethod {
+  PIN
+  PASSWORD
+}
+
+enum Tier {
+  RED
+  AMBER
+  GREEN
+}
+
+enum TierSource {
+  RECORD
+  NURSE
+  DOCTOR
+}
+
+enum VisitState {
+  REGISTERED
+  AWAITING_TRIAGE
+  TRIAGED
+  WAITING_CONSULT
+  IN_CONSULT
+  DIAGNOSTICS
+  CLOSED
+  TRANSFERRED_TO_EMERGENCY
+  LEFT_WITHOUT_BEING_SEEN
+}
+
+enum ReferralKind {
+  SOS_ADMISSION
+  CONSULT
+}
+
+enum Consciousness {
+  A
+  C
+  V
+  P
+  U
+}
+
+enum LabCode {
+  NA
+  LACTATE
+}
+
+enum LabSource {
+  LIS
+  MANUAL
+  PHOTO_VERIFIED
+}
+
+enum TicketPool {
+  GENERAL
+  RESERVE
+}
+
+enum EligibilityGroup {
+  SOS_OR_RED
+  AMBER
+  CONTINUITY
+}
+
+enum HoldStatus {
+  HELD
+  USED
+  EXPIRED
+  RELEASED
+}
+
+enum BedStatus {
+  OCCUPIED
+  VACANT
+  CLEANING
+  RESERVED
+  OUT_OF_SERVICE
+}
+
+enum AdmissionStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum RefusalReason {
+  NO_BED_OF_TYPE
+  CLINICALLY_INAPPROPRIATE
+  NEEDS_OTHER_SPECIALTY
+  OTHER
+}
+
+enum ProblemStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+// ───────────────────────── Organisation, staff, devices ─────────────────────────
+
+model Department {
+  id            String         @id @default(uuid()) @db.Uuid
+  code          String         @unique
+  name          String
+  kind          DepartmentKind
+  dailyCapacity Int            @default(0)
+  reservePct    Int            @default(20)
+  /// Wall-clock close time in Asia/Kolkata, HH:MM.
+  closeTime     String         @default("16:00")
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+
+  staff        Staff[]
+  devices      Device[]
+  dutySessions DutySession[]
+  rooms        Room[]
+  beds         Bed[]
+}
+
+model Staff {
+  id                String     @id @default(uuid()) @db.Uuid
+  /// Short employee code typed with the PIN on shared devices. Not secret.
+  staffCode         String     @unique
+  name              String
+  loginRole         LoginRole
+  departmentId      String?    @db.Uuid
+  department        Department? @relation(fields: [departmentId], references: [id])
+  pinHash           String?
+  /// Required for ADMINISTRATOR / IT / SYSADMIN (full login).
+  passwordHash      String?
+  active            Boolean    @default(true)
+  failedPinAttempts Int        @default(0)
+  lockedUntil       DateTime?  @db.Timestamptz(3)
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+
+  sessions     StaffSession[]
+  dutySessions DutySession[]
+}
+
+model Device {
+  id              String     @id @default(uuid()) @db.Uuid
+  label           String
+  /// e.g. "OPD counter 3"
+  location        String
+  departmentId    String     @db.Uuid
+  department      Department @relation(fields: [departmentId], references: [id])
+  /// Pre-allocated token numbers so offline counters never collide.
+  tokenBlockStart Int
+  tokenBlockEnd   Int
+  /// scrypt hash of the device secret; the secret is shown once at registration.
+  secretHash      String
+  active          Boolean    @default(true)
+  lastSeenAt      DateTime?  @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+
+  sessions StaffSession[]
+
+  @@index([departmentId])
+}
+
+/// A staff member's authenticated session, either PIN on a registered device or a full login.
+model StaffSession {
+  id             String     @id @default(uuid()) @db.Uuid
+  /// sha256 of the bearer token.
+  tokenHash      String     @unique
+  staffId        String     @db.Uuid
+  staff          Staff      @relation(fields: [staffId], references: [id])
+  deviceId       String?    @db.Uuid
+  device         Device?    @relation(fields: [deviceId], references: [id])
+  authMethod     AuthMethod
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  lastActivityAt DateTime   @default(now()) @db.Timestamptz(3)
+  endedAt        DateTime?  @db.Timestamptz(3)
+  endReason      String?
+
+  @@index([deviceId, endedAt])
+}
+
+/// Failed PIN attempts per device, for the device-level rate limit.
+model PinAttempt {
+  id       String   @id @default(uuid()) @db.Uuid
+  deviceId String   @db.Uuid
+  at       DateTime @db.Timestamptz(3)
+
+  @@index([deviceId, at])
+}
+
+/// "Who is on duty as X right now." Escalations resolve duty roles through this table.
+model DutySession {
+  id           String     @id @default(uuid()) @db.Uuid
+  staffId      String     @db.Uuid
+  staff        Staff      @relation(fields: [staffId], references: [id])
+  dutyRole     DutyRole
+  departmentId String     @db.Uuid
+  department   Department @relation(fields: [departmentId], references: [id])
+  startedAt    DateTime   @db.Timestamptz(3)
+  endedAt      DateTime?  @db.Timestamptz(3)
+
+  @@index([dutyRole, departmentId, endedAt])
+}
+
+// ───────────────────────── Patients and visits ─────────────────────────
+
+model Patient {
+  id                    String    @id @default(uuid()) @db.Uuid
+  uhid                  String?   @unique
+  abhaNumber            String?
+  name                  String
+  yearOfBirth           Int
+  sex                   String
+  phone                 String?
+  preferredLanguage     String    @default("or")
+  activeCancerTreatment Boolean   @default(false)
+  postOpUntil           DateTime? @db.Timestamptz(3)
+  organFailure          Boolean   @default(false)
+  /// Created offline on a device without the patient in cache; de-duplicate on sync.
+  provisional           Boolean   @default(false)
+  mergedIntoId          String?   @db.Uuid
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+
+  visits    Visit[]
+  referrals Referral[]
+  followUps FollowUp[]
+  consents  Consent[]
+  labs      LabResult[]
+
+  @@index([phone])
+}
+
+model FollowUp {
+  id           String   @id @default(uuid()) @db.Uuid
+  patientId    String   @db.Uuid
+  patient      Patient  @relation(fields: [patientId], references: [id])
+  departmentId String   @db.Uuid
+  /// Asia/Kolkata date, YYYY-MM-DD.
+  reviewDate   String
+  orderedBy    String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([patientId, departmentId, reviewDate])
+}
+
+model Consent {
+  id          String    @id @default(uuid()) @db.Uuid
+  patientId   String    @db.Uuid
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  purpose     String
+  channel     String
+  language    String
+  /// null = pending (consent capture never delays care).
+  givenAt     DateTime? @db.Timestamptz(3)
+  withdrawnAt DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+model Referral {
+  id               String       @id @default(uuid()) @db.Uuid
+  patientId        String       @db.Uuid
+  patient          Patient      @relation(fields: [patientId], references: [id])
+  fromDepartmentId String       @db.Uuid
+  toDepartmentId   String       @db.Uuid
+  kind             ReferralKind
+  note             String
+  createdBy        String       @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  active           Boolean      @default(true)
+
+  @@index([patientId, active])
+}
+
+model Visit {
+  id                  String      @id @default(uuid()) @db.Uuid
+  patientId           String      @db.Uuid
+  patient             Patient     @relation(fields: [patientId], references: [id])
+  tokenNumber         Int
+  /// Opaque random code used on QR slips and public screens. Never PII.
+  tokenCode           String      @unique
+  /// Asia/Kolkata date the token belongs to.
+  tokenDate           String
+  state               VisitState  @default(REGISTERED)
+  currentDepartmentId String      @db.Uuid
+  tier                Tier        @default(GREEN)
+  tierSource          TierSource  @default(RECORD)
+  triaged             Boolean     @default(false)
+  priorityScore       Int         @default(0)
+  sendToNurseReason   String?
+  firstDoctorReviewAt DateTime?   @db.Timestamptz(3)
+  tierLoweredBy       String?     @db.Uuid
+  tierLoweredReason   String?
+  deviceId            String?     @db.Uuid
+  createdAt           DateTime    @default(now()) @db.Timestamptz(3)
+
+  events      VisitEvent[]
+  assessments TriageAssessment[]
+  tickets     Ticket[]
+  admissions  AdmissionRequest[]
+
+  @@unique([tokenDate, tokenNumber])
+  @@index([currentDepartmentId, state])
+}
+
+/// Append-only (enforced by a database trigger).
+model VisitEvent {
+  id           String      @id @default(uuid()) @db.Uuid
+  visitId      String      @db.Uuid
+  visit        Visit       @relation(fields: [visitId], references: [id])
+  fromState    VisitState?
+  toState      VisitState
+  departmentId String      @db.Uuid
+  actorStaffId String?     @db.Uuid
+  deviceId     String?     @db.Uuid
+  reason       String?
+  at           DateTime    @db.Timestamptz(3)
+
+  @@index([visitId, at])
+}
+
+model TriageAssessment {
+  id                  String        @id @default(uuid()) @db.Uuid
+  visitId             String        @db.Uuid
+  visit               Visit         @relation(fields: [visitId], references: [id])
+  nurseId             String        @db.Uuid
+  rr                  Int
+  spo2                Int
+  spo2Scale           Int
+  onOxygen            Boolean
+  sbp                 Int
+  hr                  Int
+  consciousness       Consciousness
+  tempC               Decimal       @db.Decimal(4, 1)
+  news2Total          Int
+  news2AnySingle3     Boolean
+  signs               Json
+  selfReportedPain    Int?
+  painVerifiedByNurse Boolean?
+  overridesTriggered  String[]
+  score               Int
+  tier                Tier
+  rulesetVersion      String
+  at                  DateTime      @db.Timestamptz(3)
+}
+
+model LabResult {
+  id         String    @id @default(uuid()) @db.Uuid
+  patientId  String    @db.Uuid
+  patient    Patient   @relation(fields: [patientId], references: [id])
+  visitId    String?   @db.Uuid
+  code       LabCode
+  value      Decimal   @db.Decimal(8, 2)
+  unit       String
+  source     LabSource
+  verifiedBy String?   @db.Uuid
+  at         DateTime  @db.Timestamptz(3)
+
+  @@index([patientId, code, at])
+}
+
+// ───────────────────────── Quota and tickets (M3) ─────────────────────────
+
+model DailyQuota {
+  id                String    @id @default(uuid()) @db.Uuid
+  departmentId      String    @db.Uuid
+  /// Asia/Kolkata date.
+  date              String
+  generalCapacity   Int
+  reserveCapacity   Int
+  continuityCap     Int
+  generalIssued     Int       @default(0)
+  reserveIssued     Int       @default(0)
+  continuityIssued  Int       @default(0)
+  overCapIssued     Int       @default(0)
+  reserveReleasedAt DateTime? @db.Timestamptz(3)
+
+  @@unique([departmentId, date])
+}
+
+model Ticket {
+  id                String            @id @default(uuid()) @db.Uuid
+  visitId           String            @db.Uuid
+  visit             Visit             @relation(fields: [visitId], references: [id])
+  departmentId      String            @db.Uuid
+  date              String
+  pool              TicketPool
+  eligibilityGroup  EligibilityGroup?
+  eligibilityReason String?
+  overCap           Boolean           @default(false)
+  issuedBy          String            @db.Uuid
+  at                DateTime          @db.Timestamptz(3)
+
+  holds RadiologyHold[]
+}
+
+model RadiologyHold {
+  id           String     @id @default(uuid()) @db.Uuid
+  ticketId     String     @db.Uuid
+  ticket       Ticket     @relation(fields: [ticketId], references: [id])
+  departmentId String     @db.Uuid
+  expiresAt    DateTime   @db.Timestamptz(3)
+  overCap      Boolean    @default(false)
+  status       HoldStatus @default(HELD)
+}
+
+// ───────────────────────── Beds, rooms (M5, M6) ─────────────────────────
+
+model Bed {
+  id        String     @id @default(uuid()) @db.Uuid
+  wardId    String     @db.Uuid
+  ward      Department @relation(fields: [wardId], references: [id])
+  label     String
+  kind      String
+  status    BedStatus  @default(VACANT)
+  updatedBy String?    @db.Uuid
+  updatedAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([wardId, label])
+}
+
+model AdmissionRequest {
+  id              String          @id @default(uuid()) @db.Uuid
+  visitId         String          @db.Uuid
+  visit           Visit           @relation(fields: [visitId], references: [id])
+  toDepartmentId  String          @db.Uuid
+  requestedBy     String          @db.Uuid
+  status          AdmissionStatus @default(PENDING)
+  decidedBy       String?         @db.Uuid
+  refusalReason   RefusalReason?
+  note            String?
+  flaggedMismatch Boolean         @default(false)
+  at              DateTime        @db.Timestamptz(3)
+}
+
+model Room {
+  id           String     @id @default(uuid()) @db.Uuid
+  departmentId String     @db.Uuid
+  department   Department @relation(fields: [departmentId], references: [id])
+  label        String
+  /// Opaque code printed as the room's QR (M6).
+  qrCode       String     @unique
+
+  sessions RoomSession[]
+
+  @@unique([departmentId, label])
+}
+
+model RoomSession {
+  id                String    @id @default(uuid()) @db.Uuid
+  roomId            String    @db.Uuid
+  room              Room      @relation(fields: [roomId], references: [id])
+  departmentId      String    @db.Uuid
+  scheduledStaffId  String?   @db.Uuid
+  scheduledStart    DateTime  @db.Timestamptz(3)
+  openedAt          DateTime? @db.Timestamptz(3)
+  openedBy          String?   @db.Uuid
+  delayReason       String?
+  escalationLevel   Int       @default(0)
+}
+
+// ───────────────────────── Escalation engine ─────────────────────────
+
+/// One row per (timer, level, target). One worker drives every timer in the system.
+model Escalation {
+  id              String    @id @default(uuid()) @db.Uuid
+  /// TimerKind from the ruleset, e.g. RED_DOCTOR_REVIEW_EMERGENCY.
+  kind            String
+  /// e.g. "Visit", "RoomSession".
+  subjectType     String
+  subjectId       String    @db.Uuid
+  departmentId    String    @db.Uuid
+  level           Int
+  /// A DutyRole, or a subject target such as SCHEDULED_DOCTOR.
+  targetDutyRole  String
+  dueAt           DateTime  @db.Timestamptz(3)
+  firedAt         DateTime? @db.Timestamptz(3)
+  resolvedStaffId String?   @db.Uuid
+  /// Nobody held the duty role at fire time: an accountability finding.
+  roleUnfilled    Boolean   @default(false)
+  /// Set when this row exists because a lower level was unfilled.
+  causedById      String?   @db.Uuid
+  acknowledgedBy  String?   @db.Uuid
+  acknowledgedAt  DateTime? @db.Timestamptz(3)
+  resolutionNote  String?
+  /// The subject was dealt with (e.g. doctor reviewed) before this level fired.
+  cancelledAt     DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([firedAt, cancelledAt, dueAt])
+  @@index([subjectType, subjectId])
+}
+
+// ───────────────────────── Problems, audit, idempotency, ops ─────────────────────────
+
+model ProblemReport {
+  id               String        @id @default(uuid()) @db.Uuid
+  screen           String
+  departmentId     String?       @db.Uuid
+  errorDetail      String
+  fallbackPassCode String
+  status           ProblemStatus @default(OPEN)
+  at               DateTime      @db.Timestamptz(3)
+}
+
+/// Append-only (enforced by a database trigger).
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorStaffId String?  @db.Uuid
+  /// Login role, or SYSTEM for the escalation worker and jobs.
+  actorRole    String
+  deviceId     String?  @db.Uuid
+  action       String
+  entityType   String
+  entityId     String
+  before       Json?
+  after        Json?
+  at           DateTime @db.Timestamptz(3)
+
+  @@index([entityType, entityId, at])
+  @@index([at])
+}
+
+/// Replay protection for offline sync: a mutating request is applied at most once.
+model IdempotencyRecord {
+  key            String   @id
+  staffId        String?  @db.Uuid
+  method         String
+  path           String
+  requestHash    String
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+}
+
+/// Heartbeat rows written by background workers; read by /health.
+model WorkerHeartbeat {
+  name   String   @id
+  beatAt DateTime @db.Timestamptz(3)
+}

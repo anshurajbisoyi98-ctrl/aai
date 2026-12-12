@@ -1,0 +1,23 @@
+{
+  "name": "@hosp/rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure, deterministic clinical, quota and timer rules. No I/O.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ruleset.v1.json": "./config/ruleset.v1.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@hosp/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hospital Triage, Queue &amp; Accountability System — Build Blueprint v2</title>
+<style>
+body { font-family: Arial, sans-serif; max-width: 900px; margin: 24px auto; line-height: 1.45; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+th, td { border: 1px solid #999; padding: 4px 6px; vertical-align: top; text-align: left; }
+th { background: #e8eef7; }
+</style>
+</head>
+<body>
+
+<h1>Hospital Triage, Queue &amp; Accountability System</h1>
+<p><b>Build Blueprint v2</b> — revised December 2026. Companion to <i>Hospital Systemic Failures — Detailed Problem Statements &amp; Research Catalog</i> (problems P-01 to P-17).</p>
+
+<h2>0. What changed from v1</h2>
+<ul>
+<li><b>Numbering now matches the problem catalog.</b> Every module is labelled with its catalog ID (P-01 to P-17). v1 numbered 1–16 and listed problem 12 out of order.</li>
+<li><b>The severity score now adds up to 100.</b> v1's maximums added up to 105. The score is now built on NEWS2, a validated early-warning score, plus red-flag overrides, and is marked as a draft until clinicians validate it.</li>
+<li><b>One set of thresholds everywhere.</b> v1 used five different cut-offs (&gt;60, &gt;70, ≥75, ≥50, 40–74). v2 uses three tiers — RED, AMBER, GREEN — and every module keys off the tier.</li>
+<li><b>Every module respects the catalog's own constraints.</b> No module depends on Bluetooth beacons, biometric hardware, smartphones, or a live network to work. Each has a written paper/offline fallback.</li>
+<li><b>Safety: the software alerts, people decide.</b> Auto-admission, auto-transfer and prescription hard-stops from v1 become escalation alerts with a named human decision-maker until a hospital clinical committee approves anything stronger.</li>
+<li><b>Privacy fixed.</b> v1 showed patient photos on public boards. v2 shows only colour, token number and icons in public.</li>
+<li><b>Realistic MVP.</b> v1's Phase 1 needed hardware and four large systems. v2 starts with a software-only MVP on synthetic data, then a one-department pilot.</li>
+</ul>
+
+<h2>1. Purpose &amp; Origin</h2>
+<p>This system is designed in response to the November 2026 breakdown in acute oncology care at AIIMS Bhubaneswar described in the problem catalog: an 80-year-old patient with metastatic rectal cancer, subacute intestinal obstruction (SAIO), hyponatremia (Na⁺ 126 mmol/L) and raised lactate experienced shift delays, triage dismissal, 10+ hours of specialist limbo, ticket lockouts, unlogged bed refusals, an unexplained tube removal and discharge, a contraindicated laxative prescription and unmanaged pain.</p>
+<p><b>Mission:</b> make every delay, refusal and escalation in a public tertiary hospital <i>visible, time-bound and owned by a named person</i> — in a way that works for patients who cannot read, families without smartphones, and staff who have no spare minutes.</p>
+
+<h2>2. Design Principles (apply to every module)</h2>
+<ol>
+<li><b>Paper-first fallback.</b> Every digital step has a printed equivalent (token slip, downtime form, wall chart). The system must degrade to paper, never to "no service".</li>
+<li><b>No smartphone required.</b> A patient is fully served with a printed QR token slip or wristband. Apps and WhatsApp are extras.</li>
+<li><b>Zero-reading usable.</b> Colour, icons, numbers spoken aloud, and staff-assisted flows for anyone who cannot read.</li>
+<li><b>Net-zero staff time.</b> A module that adds clicks for doctors or nurses must remove more elsewhere. Default to one scan or one tap.</li>
+<li><b>Alert, don't override.</b> The system escalates to a named role with a timer; a human makes the clinical call. Hard-stops only with clinical committee sign-off.</li>
+<li><b>Accountability without blame theatre.</b> Delays are logged with a reason code (e.g. "in emergency surgery"), shown to the public in neutral language, and reviewed in aggregate — not used to shame individuals in waiting halls.</li>
+<li><b>Privacy by default.</b> No names or photos on public displays; masked phone numbers; consent and data minimisation under the DPDP Act 2023.</li>
+<li><b>Fair priority, not anti-patient.</b> Unverified pain never pushes a patient <i>down</i>. It triggers a fast nurse check. Gaming is handled by audit, not by delaying real patients.</li>
+</ol>
+
+<h2>3. Acuity Tiers (shared by all modules)</h2>
+<table>
+<tr><th>Tier</th><th>Rule</th><th>What it unlocks</th></tr>
+<tr><td><b>RED</b></td><td>Any red-flag override (Section 4) <b>or</b> Priority Score ≥ 70 <b>or</b> NEWS2 ≥ 7</td><td>Immediate emergency bay; specialist consult timers (P-05); refusal reason required (P-07); critical complaint routing (P-08); SOS ticket reserve (P-13); Zone A seating (P-12)</td></tr>
+<tr><td><b>AMBER</b></td><td>Priority Score 40–69 <b>or</b> NEWS2 5–6 <b>or</b> any objective sign on the nurse checklist (draft floor) <b>or</b> high self-reported pain awaiting nurse check</td><td>Nurse check within 10 min; refusal reason required; Zone B seating; priority complaint routing</td></tr>
+<tr><td><b>GREEN</b></td><td>Everything else</td><td>Standard queue; virtual waiting (Zone C) with SMS/IVR/spoken call</td></tr>
+</table>
+<p>Tiers are re-evaluated whenever a new vital, lab result or nurse observation is entered. A tier can only be lowered by a nurse or doctor, with a recorded reason.</p>
+<p><b>Who is triaged:</b> every Emergency patient. In OPD, triage is selective, because a nurse cannot see thousands of OPD patients a day: at registration the rules run on the hospital record alone, so an SOS referral makes a patient RED the moment the clerk scans their UHID. Record score ≥ 40, a caregiver's "very unwell" tap, or a clerk's "looks unwell" tick sends the patient to the nurse; everyone else waits as GREEN (not triaged) and can be sent to the nurse at any time.</p>
+<p><b>What RED and AMBER trigger (draft times):</b> RED — front of the queue, nurse assessment within 10 min, doctor review within 30 min (escalating to the duty in-charge or Casualty Medical Officer, then the Duty Medical Superintendent at 60 min), and a one-tap "Send to Emergency" prompt in OPD. AMBER — ahead of GREEN, doctor review within 120 min.</p>
+
+<h2>4. Priority Score v2 (DRAFT — requires clinical validation)</h2>
+<p>The score orders patients <i>within</i> a tier. It is not a diagnosis. Weights below are a starting point to be reviewed and tuned by the hospital's emergency medicine and nursing leads, and tested retrospectively on anonymised past cases before live use.</p>
+<table>
+<tr><th>Component</th><th>Parameter</th><th>Points</th><th>Source</th></tr>
+<tr><td rowspan="3">Context (max 30)</td><td>Age ≥ 75 (10) / age 65–74 (5)</td><td>max 10</td><td>UHID / ABHA record</td></tr>
+<tr><td>Active cancer treatment, post-op within 30 days, or organ failure</td><td>10</td><td>Hospital record</td></tr>
+<tr><td>Intra-hospital SOS / admission referral present</td><td>10</td><td>Digital referral slip</td></tr>
+<tr><td>Vitals (max 30)</td><td>NEWS2 ≥ 7 (30) / 5–6 (20) / 1–4 (10) / 0 (0)</td><td>max 30</td><td>Nurse spot-check</td></tr>
+<tr><td rowspan="2">Labs (max 20)</td><td>Serum Na⁺ &lt; 130 mmol/L</td><td>10</td><td>Lab system or verified photo</td></tr>
+<tr><td>Lactate &gt; 2.0 mmol/L</td><td>10</td><td>Lab system or verified photo</td></tr>
+<tr><td>Objective signs (max 20)</td><td>Abdominal rigidity/distension, persistent vomiting, altered mental status, active bleeding — 10 each</td><td>max 20</td><td>Nurse 60-second checklist</td></tr>
+<tr><td colspan="2"><b>Total</b></td><td><b>100</b></td><td></td></tr>
+</table>
+<p><b>Red-flag overrides (automatic RED regardless of score):</b> intra-hospital SOS referral for admission; active cancer with acute abdomen (rigidity, distension or vomiting); Na⁺ &lt; 125; lactate &gt; 4; NEWS2 ≥ 7; any single NEWS2 parameter scoring 3.</p>
+<p><b>Self-reported pain:</b> pain ≥ 7/10 with no objective findings places the patient in AMBER and starts a 10-minute nurse-check timer. The nurse records findings; the tier updates. Pain never lowers a patient's position. Repeated unverified claims across visits are flagged for quiet supervisor review, not penalised automatically.</p>
+<p><b>Worked example (the origin case):</b> context 30 (age 80, active cancer, SOS referral) + vitals 0–10 (normal BP) + labs 20 + signs 20 = 70–80, and two red-flag overrides apply (SOS referral; cancer with acute abdomen). Result: RED at the door — the opposite of what happened.</p>
+
+<h2>5. Problem-to-Module Map</h2>
+<table>
+<tr><th>ID</th><th>Problem</th><th>Module</th><th>Build in</th></tr>
+<tr><td>P-01</td><td>Doctor shift delays</td><td>Shift Presence &amp; Delay Board</td><td>MVP</td></tr>
+<tr><td>P-02</td><td>Repeated paper queues</td><td>Unified Visit Token</td><td>MVP</td></tr>
+<tr><td>P-03</td><td>First-come-first-served OPD, fear of faking</td><td>Acuity Tiers &amp; Priority Score</td><td>MVP</td></tr>
+<tr><td>P-04</td><td>Triage blind to SOS notes and labs</td><td>Red-Flag Triage Card</td><td>MVP</td></tr>
+<tr><td>P-05</td><td>10+ hour specialist limbo</td><td>Consult Clock &amp; Escalation</td><td>Pilot</td></tr>
+<tr><td>P-06</td><td>Wayfinding</td><td>Colour Lines + QR Checkpoints</td><td>Scale-up</td></tr>
+<tr><td>P-07</td><td>Hidden beds, verbal refusals</td><td>Bed Board &amp; Refusal Log</td><td>MVP</td></tr>
+<tr><td>P-08</td><td>Slow grievance boxes</td><td>Tiered Live Escalation</td><td>Pilot</td></tr>
+<tr><td>P-09</td><td>Can't reach Head Nurse / CMO</td><td>Masked Role Calling &amp; Help Button</td><td>Pilot</td></tr>
+<tr><td>P-10</td><td>Slow document scanning</td><td>Photo Upload &amp; Assisted Extraction</td><td>Pilot</td></tr>
+<tr><td>P-11</td><td>Literacy and language barriers</td><td>Zero-Reading Interface</td><td>MVP (basic) → Scale-up (voice)</td></tr>
+<tr><td>P-12</td><td>Corridor overcrowding</td><td>Acuity Waiting Zones &amp; Crowd Analytics</td><td>Scale-up</td></tr>
+<tr><td>P-13</td><td>Overnight lines lock out SOS patients</td><td>Protected SOS / Continuity Ticket Reserve</td><td>MVP</td></tr>
+<tr><td>P-14</td><td>Unknown portals, silent app crashes</td><td>Onboarding Message &amp; Report-a-Problem Pass</td><td>MVP</td></tr>
+<tr><td>P-15</td><td>Unexplained tube removal, unsafe discharge</td><td>Discharge Briefing &amp; Follow-up Calls</td><td>Pilot</td></tr>
+<tr><td>P-16</td><td>Conflicting orders, contraindicated laxative</td><td>Shared Active-Diagnosis Banner &amp; Medication Alert</td><td>Scale-up</td></tr>
+<tr><td>P-17</td><td>Pain not escalated; ventilated patients unassessed</td><td>Pain Reassessment Timer &amp; CPOT Log</td><td>Scale-up</td></tr>
+</table>
+
+<h2>6. Module Specifications</h2>
+<p>Each module lists: what it does, what the MVP builds, what comes later, the offline fallback, and what needs clinical or administrative sign-off.</p>
+
+<h3>P-01 — Shift Presence &amp; Delay Board</h3>
+<p><b>Does:</b> shows waiting patients whether each room is staffed, and escalates unstaffed rooms.</p>
+<p><b>MVP:</b> the doctor (or room nurse) scans the room's QR code or taps "Room open" on the staff web app — no biometric hardware. Timers: T+5 min reminder to the doctor; T+15 min alert to the department's duty in-charge; T+30 min alert to the Duty Medical Superintendent. Doctor or in-charge picks a reason code (in emergency surgery / code blue / handover / other). The public board shows neutral text: "Doctor attending an emergency — expected 20 min" — never "absent" or a name.</p>
+<p><b>Later:</b> link to the hospital roster system; reroute GREEN patients to an adjacent open room after 20 min.</p>
+<p><b>Fallback:</b> paper room-status card on the door, updated by the room nurse.</p>
+<p><b>Sign-off:</b> Medical Superintendent and resident doctors' association (to agree the reason codes and that data is used for staffing, not punishment).</p>
+
+<h3>P-02 — Unified Visit Token</h3>
+<p><b>Does:</b> one identifier for the whole visit so the patient isn't re-registered at every counter.</p>
+<p><b>MVP:</b> on registration, issue a printed slip with QR code + large colour band + token number, linked to the UHID (and ABHA where available). Each counter scans the QR to see and update the visit state (registered → triaged → consulted → lab/radiology → pharmacy/admitted). No smartphone needed.</p>
+<p><b>Later:</b> wristbands for RED/AMBER; ABHA scan-and-share at kiosks; billing integration.</p>
+<p><b>Fallback:</b> token number written on the paper OPD card; counters keep a paper log and back-enter when the network returns.</p>
+<p><b>Sign-off:</b> registration and billing departments; hospital IT (HIS integration).</p>
+
+<h3>P-03 / P-04 — Acuity Tiers, Priority Score &amp; Red-Flag Triage Card</h3>
+<p><b>Does:</b> applies Sections 3–4 to every patient at the emergency door, and selectively in OPD (record pre-tier at registration; nurse triage only when triggered).</p>
+<p><b>MVP:</b> a one-screen triage card for the nurse: pulls age, active cancer/post-op flag, any SOS referral and the latest labs from the record; nurse enters vitals (NEWS2 auto-calculated) and ticks the objective-signs checklist. The red-flag banner appears at the top in red if any override applies. Target: under 60 seconds per patient. The public queue board shows only "Priority patients are being seen first on doctors' advice" — no individual scores.</p>
+<p><b>Later:</b> automatic lab feed; retrospective validation report; tuning of weights.</p>
+<p><b>Fallback:</b> printed NEWS2 chart and red-flag checklist at every triage desk; coloured sticker on the paper card.</p>
+<p><b>Sign-off:</b> Emergency Medicine and Nursing heads must approve the score, overrides and thresholds before live use.</p>
+
+<h3>P-05 — Consult Clock &amp; Escalation</h3>
+<p><b>Does:</b> makes every emergency specialist referral time-bound with a visible clock.</p>
+<p><b>Pilot:</b> when the emergency doctor requests a consult for a RED patient, the clock starts. T+15 min: specialist must acknowledge and give initial advice (phone/video) — recorded as interim orders by the emergency doctor. T+30 min: physical review due; OPD board shows "Doctor called to Emergency — back by 14:30". T+45 min: alert to the department head and Casualty Medical Officer, who must decide (send another doctor, admit under Medicine for stabilisation, or document why waiting is safe).</p>
+<p><b>Changed from v1:</b> no automatic admission — the system forces a named human decision at T+45.</p>
+<p><b>Later:</b> separate emergency-consult roster per specialty; monthly consult-time reports per department.</p>
+<p><b>Fallback:</b> paper consult register with time-requested / time-seen columns, checked every hour by the Casualty Medical Officer.</p>
+<p><b>Sign-off:</b> Medical Superintendent + heads of Surgery, Oncology, Medicine (SLA times are a policy decision).</p>
+
+<h3>P-06 — Colour Lines &amp; QR Checkpoints</h3>
+<p><b>Does:</b> wayfinding that works for people who cannot read.</p>
+<p><b>Scale-up:</b> painted floor lines (Red = Emergency, Yellow = Radiology, Blue = Labs, Green = OPD &amp; Pharmacy); the token slip shows which colour to follow. QR checkpoints at junctions open a step-by-step picture route on a phone (optional), with a wheelchair/stretcher option that avoids stairs.</p>
+<p><b>Changed from v1:</b> no Bluetooth beacons or Wi-Fi positioning — too costly and fragile for a public campus.</p>
+<p><b>Fallback:</b> the lines themselves; volunteers (sahayaks) at major junctions.</p>
+<p><b>Sign-off:</b> Engineering / estates department.</p>
+
+<h3>P-07 — Bed Board &amp; Refusal Log</h3>
+<p><b>Does:</b> shows real bed status and makes every refusal of a RED/AMBER patient recorded and reviewable.</p>
+<p><b>MVP:</b> ward in-charge updates bed status (occupied / vacant / cleaning / reserved / out of service) with one tap per change. Internal board for Emergency and administration; public lobby board shows totals only. Declining an admission for a RED/AMBER patient requires a reason code (no bed of required type / clinically inappropriate / needs other specialty / other) and the decliner's name. Each refusal alerts the duty administrator and appears in a daily report.</p>
+<p><b>Later:</b> transfer helper — lists nearby AB-PMJAY / GJAY empanelled hospitals and prepares a referral summary for the doctor to send. A human arranges the transfer and ambulance.</p>
+<p><b>Fallback:</b> ward whiteboard + paper refusal register signed by the decliner.</p>
+<p><b>Sign-off:</b> Medical Superintendent, Nursing Superintendent.</p>
+
+<h3>P-08 — Tiered Live Escalation</h3>
+<p><b>Does:</b> turns complaints during a crisis into real-time escalations.</p>
+<p><b>Pilot:</b> a complaint (QR on the token slip, kiosk, SMS, or helpdesk on the family's behalf) attaches to the visit token. RED patients: alert to the duty officer, physical response due in 10 min, then to the Nursing Superintendent. AMBER: 30 min. GREEN: normal grievance cell, 48 h. Each complaint is closed only with an action note.</p>
+<p><b>Fallback:</b> helpdesk phone number printed on every token slip, staffed 24×7.</p>
+<p><b>Sign-off:</b> Hospital administration / grievance cell.</p>
+
+<h3>P-09 — Masked Role Calling &amp; Help Button</h3>
+<p><b>Does:</b> lets a family reach the person on duty for their ward without personal numbers.</p>
+<p><b>Pilot:</b> a short number per ward routes to whoever is on duty as Ward Nurse, then Head Nurse, then Duty CMO, using a cloud telephony provider's number masking. A "Help" button (app, kiosk, or bedside call bell) escalates: T+0 ward nurse → T+3 min Head Nurse and Duty CMO → T+7 min Medical Superintendent's desk / rapid response team. Staff acknowledge on their phone.</p>
+<p><b>Fallback:</b> ward duty-officer board listing the on-duty role and the ward landline.</p>
+<p><b>Sign-off:</b> Nursing Superintendent; IT (telephony contract).</p>
+
+<h3>P-10 — Photo Upload &amp; Assisted Extraction</h3>
+<p><b>Does:</b> gets old paper records into the visit quickly.</p>
+<p><b>Pilot:</b> family or nurse photographs documents with any phone (WhatsApp or web upload). Images attach to the visit immediately. Text extraction runs in the background and <i>suggests</i> flags (low sodium, high lactate, cancer diagnosis, surgical referral) that a nurse or doctor confirms with one tap before they affect the tier.</p>
+<p><b>Changed from v1:</b> no overhead cameras; no automatic score changes from AI output; no claim of a 10-second guarantee.</p>
+<p><b>Fallback:</b> the paper folder travels with the patient; triage nurse reads the red-flag checklist from it.</p>
+<p><b>Sign-off:</b> IT and data protection (cloud processing of health data needs consent and a data processing agreement).</p>
+
+<h3>P-11 — Zero-Reading Interface</h3>
+<p><b>MVP:</b> colour bands, large token numbers, icons on every screen; spoken queue calls in Odia, Hindi and English; staff-assisted mode at every kiosk.</p>
+<p><b>Scale-up:</b> Bhashini speech input/output for "Where is X-ray?"-type questions; more languages (Bengali, Telugu); three-face feedback kiosks (good / delay / help needed — "help needed" sends a sahayak).</p>
+<p><b>Changed from v1:</b> no patient photos on public boards.</p>
+<p><b>Fallback:</b> sahayaks and helpdesk.</p>
+
+<h3>P-12 — Acuity Waiting Zones &amp; Crowd Analytics</h3>
+<p><b>Scale-up:</b> RED → Zone A (stretchers / recliners / observation); AMBER → Zone B (padded seating, nurse in view); GREEN → Zone C virtual queue (SMS/IVR call-back when 3 places from the front). Wait-time and dwell-time reports from token scan times guide staggered OPD slot times and where to add recliners.</p>
+<p><b>Fallback:</b> nurse moves patients by colour sticker.</p>
+<p><b>Sign-off:</b> Administration, estates.</p>
+
+<h3>P-13 — Protected SOS / Continuity Ticket Reserve</h3>
+<p><b>Does:</b> guarantees same-day OPD and radiology access for existing high-risk patients without overnight queueing.</p>
+<p><b>MVP:</b> each department's daily ticket capacity is split: general pool (starting at 80%) and protected reserve (starting at 20%). Eligible for the reserve, in priority order: (1) an active SOS/admission referral or RED tier today; (2) AMBER tier today; (3) a continuity patient (active cancer treatment or post-op within 30 days) whose doctor-ordered review is due today. Being a cancer patient alone is not enough — in an oncology OPD almost everyone is, and routine follow-ups would use up the reserve. Continuity patients may use at most half the reserve. A patient who feels very unwell but has no qualifying flag is sent to the triage nurse; the clerk never judges symptoms. Unlocked at the counter, kiosk or helpdesk by UHID/ABHA lookup — no line. <b>SOS and RED patients are never refused:</b> if the reserve is used up, the ticket is issued above the cap and the department head is alerted. When a reserve OPD ticket is issued, a same-day slot from the radiology department's own reserve is held for 4 hours in case the doctor orders a scan. Unused reserve is released to the general pool 90 minutes before clinic close. Reserve size is reviewed monthly from actual usage and over-cap counts.</p>
+<p><b>Anti-abuse:</b> eligibility comes from the hospital record or a nurse triage — not from the patient's own claim.</p>
+<p><b>Fallback:</b> printed daily reserve sheet at the counter; supervisor can issue a reserve ticket on the paper record.</p>
+<p><b>Sign-off:</b> Medical Superintendent (quota policy), OPD and radiology heads.</p>
+
+<h3>P-14 — Onboarding Message &amp; Report-a-Problem Pass</h3>
+<p><b>MVP:</b> at first registration, an SMS (and WhatsApp if available) in the family's language with a 30-second voice note explaining the token, the SOS reserve and the helpline. Every screen of the web app and kiosk has a "Report a problem" button: it captures the screen, department and error, raises a ticket with hospital IT, and issues a <b>fallback pass</b> code that counter staff must honour. Three reports of the same fault within 15 minutes triggers an urgent IT alert.</p>
+<p><b>Scale-up:</b> gate totems with looping explainer videos in several languages.</p>
+<p><b>Fallback:</b> printed explainer posters with pictures at the gates.</p>
+
+<h3>P-15 — Discharge Briefing &amp; Follow-up Calls</h3>
+<p><b>Pilot:</b> before removing a decompression tube or discharging a RED/AMBER patient from Casualty, the doctor completes a short checklist (reason, bowel sounds / flatus / output where relevant) and the family receives a picture-and-audio card in their language listing return-immediately signs (vomiting, fluid from nose, hard swollen belly, no gas passed). Automated IVR/WhatsApp check-ins at 6, 12 and 24 hours; any "yes" to a danger sign gives a RED re-entry pass and alerts the Casualty Medical Officer.</p>
+<p><b>Fallback:</b> printed discharge card; helpdesk call list for the night shift.</p>
+<p><b>Sign-off:</b> Emergency Medicine and Surgery (checklist content).</p>
+
+<h3>P-16 — Shared Active-Diagnosis Banner &amp; Medication Alert</h3>
+<p><b>Scale-up:</b> any department can mark an active high-risk diagnosis (e.g. bowel obstruction) on the visit; it shows as a banner to every department. Prescribing an oral laxative or bowel stimulant while the banner is active shows an alert that requires a reason to continue and notifies the department that set the banner. A contradicting note ("obstruction ruled out") opens a reconciliation task for both departments.</p>
+<p><b>Changed from v1:</b> alert with override and notification, not a hard block — until the hospital's drug and therapeutics committee approves a hard-stop.</p>
+<p><b>Dependency:</b> needs electronic prescribing; until then, the banner prints on the paper case sheet.</p>
+<p><b>Sign-off:</b> Drug &amp; Therapeutics Committee.</p>
+
+<h3>P-17 — Pain Reassessment Timer &amp; CPOT Log</h3>
+<p><b>Scale-up:</b> after any analgesic dose, a 30-minute reassessment reminder on the nurse's list; pain still ≥ 7/10 prompts the doctor with the hospital's own stepped pain protocol. For ventilated patients, a 2-hourly CPOT entry reminder and a bedside "visible distress" button for family that calls the ICU nurse.</p>
+<p><b>Changed from v1:</b> the system reminds and records; the drug choice comes from the hospital's protocol, not from the software.</p>
+<p><b>Sign-off:</b> Anaesthesia / Pain service, ICU, Nursing.</p>
+
+<h2>7. Architecture</h2>
+<table>
+<tr><th>Layer</th><th>MVP choice</th><th>Why</th></tr>
+<tr><td>Front end</td><td>React PWA, works offline (IndexedDB), large-icon UI; separate views for counter, triage nurse, ward, public board</td><td>Runs on cheap Android tablets and old PCs; keeps working on network loss and syncs later</td></tr>
+<tr><td>Back end</td><td>Node.js + Express REST API, WebSockets for live boards</td><td>Simple, one service to start; split later if needed</td></tr>
+<tr><td>Data</td><td>PostgreSQL — visits, tiers, queues, beds, refusals, escalations; append-only audit table</td><td>One source of truth; Redis only if queue load needs it later</td></tr>
+<tr><td>Messaging</td><td>SMS/IVR/WhatsApp via a cloud telephony provider; number masking</td><td>Reaches families without smartphones</td></tr>
+<tr><td>Integrations (later)</td><td>Hospital HIS/lab feeds (HL7/FHIR); ABDM/ABHA via the official sandbox; Bhashini</td><td>Each needs formal approval — not on the MVP's critical path</td></tr>
+<tr><td>Security &amp; privacy</td><td>Role-based access, staff login, encryption at rest and in transit, consent capture, data retention policy, DPDP Act 2023 compliance</td><td>Health data is sensitive personal data</td></tr>
+</table>
+
+<h2>8. Roadmap</h2>
+<h3>Phase 0 — Groundwork (weeks 0–4)</h3>
+<ul>
+<li>Find a clinical advisor (emergency medicine or nursing) and one hospital administrator contact.</li>
+<li>Review the problem catalog and this blueprint with them; adjust tiers, score and SLA times.</li>
+<li>Register for the ABDM sandbox; read DPDP Act obligations; draft consent text.</li>
+<li>Build a synthetic dataset (fake patients, departments, beds) including the origin case.</li>
+</ul>
+<h3>Phase 1 — Software-only MVP on synthetic data (weeks 4–12)</h3>
+<ul>
+<li>Unified Visit Token with printed QR slip (P-02)</li>
+<li>Red-Flag Triage Card, Acuity Tiers, Priority Score (P-03, P-04)</li>
+<li>Protected SOS / Continuity Ticket Reserve (P-13)</li>
+<li>Bed Board &amp; Refusal Log (P-07)</li>
+<li>Shift Presence &amp; Delay Board via QR check-in (P-01)</li>
+<li>Report-a-Problem button + fallback pass; first-visit SMS (P-14)</li>
+<li>Basic zero-reading UI and spoken queue calls (P-11)</li>
+<li><b>Deliverable:</b> a live demo replaying the origin case end-to-end — showing it triaged RED at the door, given a reserve ticket, and every refusal and delay logged.</li>
+</ul>
+<h3>Phase 2 — One-department pilot (months 4–6)</h3>
+<ul>
+<li>With hospital approval, run in one department (e.g. Surgical Oncology OPD + its emergency referrals) alongside paper.</li>
+<li>Add Consult Clock (P-05), Tiered Live Escalation (P-08), Masked Calling &amp; Help Button (P-09), Photo Upload (P-10), Discharge Briefing &amp; Follow-up Calls (P-15).</li>
+</ul>
+<h3>Phase 3 — Scale-up (months 7–12)</h3>
+<ul>
+<li>Colour lines and QR checkpoints (P-06), Waiting Zones &amp; Analytics (P-12), Bhashini voice (P-11), Diagnosis Banner &amp; Medication Alert (P-16), Pain Timer &amp; CPOT (P-17), HIS/lab and ABDM integrations, more departments.</li>
+</ul>
+<h3>Not planned (removed from v1)</h3>
+<ul>
+<li>Biometric/RFID readers, Bluetooth beacons, overhead document cameras</li>
+<li>Automatic admission, automatic inter-hospital transfer and ambulance dispatch</li>
+<li>Prescription hard-stops without committee approval</li>
+<li>Patient photos on public boards</li>
+</ul>
+
+<h2>9. Success Metrics</h2>
+<table>
+<tr><th>Metric</th><th>Problem</th><th>Target in pilot</th></tr>
+<tr><td>Door-to-triage time for RED patients</td><td>P-04</td><td>&lt; 10 min</td></tr>
+<tr><td>SOS / continuity patients refused a same-day ticket</td><td>P-13</td><td>0</td></tr>
+<tr><td>Consult request to specialist review (RED)</td><td>P-05</td><td>Median &lt; 30 min; none &gt; 2 h</td></tr>
+<tr><td>Admission refusals of RED/AMBER patients with a recorded reason</td><td>P-07</td><td>100%</td></tr>
+<tr><td>Rooms unstaffed &gt; 15 min past shift start without a reason code</td><td>P-01</td><td>Falling month on month</td></tr>
+<tr><td>RED-tier complaints with a physical response in 10 min</td><td>P-08</td><td>≥ 90%</td></tr>
+<tr><td>Number of separate counters a patient queues at per visit</td><td>P-02</td><td>Halved</td></tr>
+<tr><td>Extra staff time per patient introduced by the system</td><td>All</td><td>≤ 0 (net)</td></tr>
+</table>
+
+<h2>10. Risks &amp; Open Questions</h2>
+<ul>
+<li><b>Hospital buy-in:</b> nothing reaches patients without the Medical Superintendent's approval. The Phase 1 demo exists to earn this.</li>
+<li><b>Staff resistance:</b> accountability features must be co-designed with resident doctors and nurses, framed as protecting them (logged reasons, fair workload data).</li>
+<li><b>Clinical validity:</b> the score and overrides must be validated on past cases before live use.</li>
+<li><b>Regulation:</b> clinical decision support may fall under medical device software rules; check before Phase 3 alerts.</li>
+<li><b>Privacy:</b> the origin case should be anonymised in any public or shared version of this document.</li>
+<li><b>Open:</b> which department pilots first? What reserve percentage fits real demand? Which telephony provider?</li>
+</ul>
+
+</body>
+</html>
