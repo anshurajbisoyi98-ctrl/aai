@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { sha256 } from './crypto.ts';
-import type { Deps } from './http/context.ts';
+import type { Broadcaster, Deps } from './http/context.ts';
 import type { EscalationNotice, Notifier } from './notifier.ts';
 
 /** Roles that see every escalation live (aggregate oversight, never public). */
@@ -14,7 +14,7 @@ const OVERSIGHT_ROLES: readonly string[] = ['ADMINISTRATOR', 'MEDICAL_SUPERINTEN
 export function attachRealtime(
   httpServer: HttpServer,
   deps: Deps,
-): { io: Server; notifier: Notifier } {
+): { io: Server; notifier: Notifier; broadcast: Broadcaster } {
   const io = new Server(httpServer, {
     cors: { origin: deps.config.WEB_ORIGIN },
     transports: ['websocket', 'polling'],
@@ -36,6 +36,13 @@ export function attachRealtime(
   io.on('connection', (socket) => {
     if (typeof socket.data.staffId === 'string') void socket.join(`staff:${socket.data.staffId}`);
     if (socket.data.oversight === true) void socket.join('oversight');
+    // Public boards (no login) follow one department. The ping carries no data: the board
+    // refetches the public endpoint, which only ever returns token numbers and tiers.
+    socket.on('board:follow', (departmentId: unknown) => {
+      if (typeof departmentId === 'string' && /^[0-9a-f-]{36}$/i.test(departmentId)) {
+        void socket.join(`dept:${departmentId}`);
+      }
+    });
   });
 
   deps.health.socketServerAttached = true;
@@ -46,5 +53,10 @@ export function attachRealtime(
       io.to('oversight').emit('escalation', n);
     },
   };
-  return { io, notifier };
+  const broadcast: Broadcaster = {
+    departmentChanged(departmentId) {
+      io.to(`dept:${departmentId}`).emit('department:changed', { departmentId });
+    },
+  };
+  return { io, notifier, broadcast };
 }

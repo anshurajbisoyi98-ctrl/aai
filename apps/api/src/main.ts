@@ -15,8 +15,9 @@ const deps = createDeps(config, { notifier: new FanoutNotifier(sinks) });
 
 const app = createApp(deps);
 const server = createServer(app);
-const { notifier: socketNotifier } = attachRealtime(server, deps);
-sinks.push(socketNotifier);
+const realtime = attachRealtime(server, deps);
+sinks.push(realtime.notifier);
+deps.broadcast = realtime.broadcast;
 
 const stopWorker = await startEscalationWorker(deps);
 
