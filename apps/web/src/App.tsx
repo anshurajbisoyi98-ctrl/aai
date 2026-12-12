@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, getDevice, setSession } from './api.ts';
 import { CounterLogForm } from './components/CounterLogForm.tsx';
+import { TriageForm } from './components/TriageForm.tsx';
+import { Board } from './screens/Board.tsx';
 import { DeviceSetup } from './components/DeviceSetup.tsx';
 import { DraftBanner } from './components/DraftBanner.tsx';
 import { LanguagePicker } from './components/LanguagePicker.tsx';
@@ -22,7 +24,14 @@ interface DeviceInfo {
 
 type Tab = 'issue' | 'scan' | 'queue';
 
+/** Public queue boards open at /board/<departmentId>: no device pairing, no login. */
 export function App() {
+  const board = /^\/board\/([0-9a-f-]{36})$/i.exec(window.location.pathname);
+  if (board) return <Board departmentId={board[1]!} />;
+  return <StaffApp />;
+}
+
+function StaffApp() {
   const { t } = useTranslation();
   const [paired, setPaired] = useState(getDevice() !== null);
   const [device, setDevice] = useState<DeviceInfo | null>(null);
@@ -95,7 +104,9 @@ export function App() {
             </nav>
             <main className="p-3">
               {tab === 'issue' && <IssueToken />}
-              {tab === 'scan' && <ScanVisit key={scanCode} initialCode={scanCode} />}
+              {tab === 'scan' && (
+                <ScanVisit key={scanCode} initialCode={scanCode} role={session.staff.loginRole} />
+              )}
               {tab === 'queue' && device && (
                 <Queue
                   departmentId={device.department.id}
@@ -116,7 +127,11 @@ export function App() {
         </footer>
       </div>
       <div className="print-only print-form">
-        <CounterLogForm counter={device?.location ?? ''} />
+        {session?.staff.loginRole === 'CLERK' || !session ? (
+          <CounterLogForm counter={device?.location ?? ''} />
+        ) : (
+          <TriageForm location={device?.location ?? ''} />
+        )}
       </div>
     </div>
   );
