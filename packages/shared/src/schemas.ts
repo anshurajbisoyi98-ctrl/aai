@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { DEPARTMENT_KINDS, DUTY_ROLES, LOGIN_ROLES, TIERS, VISIT_STATES } from './enums.ts';
+import {
+  CONSCIOUSNESS,
+  DEPARTMENT_KINDS,
+  DUTY_ROLES,
+  LOGIN_ROLES,
+  TIERS,
+  VISIT_STATES,
+} from './enums.ts';
 
 export const pinSchema = z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits');
 export const staffCodeSchema = z.string().trim().min(1).max(32);
@@ -104,3 +111,58 @@ export type TransitionVisitBody = z.infer<typeof transitionVisitBody>;
 /** Opaque token code printed in the QR. Never PII. */
 export const tokenCodeSchema = z.string().regex(/^[A-Z2-9]{10}$/);
 export const QR_PREFIX = 'HTA1:';
+
+// ───────────── M2: triage card, tier changes, Send to Emergency ─────────────
+
+/**
+ * Data-entry limits only: they catch typing mistakes (e.g. 1200 for 120). They are not
+ * clinical thresholds; those live in ruleset.v1.json.
+ */
+export const vitalsSchema = z.object({
+  rr: z.int().min(0).max(80),
+  spo2: z.int().min(0).max(100),
+  /** Scale 2 only when a clinician has marked the patient hypercapnic. */
+  spo2Scale: z.union([z.literal(1), z.literal(2)]).default(1),
+  onOxygen: z.boolean().default(false),
+  sbp: z.int().min(30).max(300),
+  hr: z.int().min(20).max(250),
+  consciousness: z.enum(CONSCIOUSNESS).default('A'),
+  tempC: z.number().min(25).max(45),
+});
+
+export const signsSchema = z.object({
+  rigidityOrDistension: z.boolean().default(false),
+  persistentVomiting: z.boolean().default(false),
+  alteredMental: z.boolean().default(false),
+  activeBleeding: z.boolean().default(false),
+});
+
+export const triageBody = z.object({
+  vitals: vitalsSchema,
+  signs: signsSchema.default({
+    rigidityOrDistension: false,
+    persistentVomiting: false,
+    alteredMental: false,
+    activeBleeding: false,
+  }),
+  /** Self-reported pain 0–10. Can raise priority, never lowers it. */
+  selfReportedPain: z.int().min(0).max(10).optional(),
+  painVerifiedByNurse: z.boolean().default(false),
+});
+export type TriageBody = z.infer<typeof triageBody>;
+
+/** A nurse or doctor sets the tier by hand. Lowering needs a reason (checked by the rules). */
+export const changeTierBody = z.object({
+  tier: tierSchema,
+  reason: z.string().trim().max(300).optional(),
+});
+export type ChangeTierBody = z.infer<typeof changeTierBody>;
+
+export const sendToEmergencyBody = z.object({
+  reason: z.string().trim().max(300).optional(),
+});
+export type SendToEmergencyBody = z.infer<typeof sendToEmergencyBody>;
+
+/** Neutral public status words for the queue board (Principle 7). */
+export const BOARD_STATUS_KEYS = ['NURSE', 'DOCTOR', 'WITH_DOCTOR', 'TESTS'] as const;
+export type BoardStatusKey = (typeof BOARD_STATUS_KEYS)[number];
